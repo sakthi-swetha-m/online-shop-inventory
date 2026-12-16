@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main class="narrow login">
+  <section class="panel">
+    <small class="eyebrow">ONLINE SHOP &amp; INVENTORY</small>
+    <h1>Sign in</h1>
+    <p>Access the store admin console or customer storefront.</p>
+    <p class="error" th:if="${param.error}">Wrong username or password. Please try again.</p>
+    <p class="notice" th:if="${param.logout}">You have been signed out.</p>
+    <form th:action="@{/login}" method="post">
+      <label>Username<input name="username" autofocus required autocomplete="username" placeholder="admin or customer"></label>
+      <label>Password<input name="password" type="password" required autocomplete="current-password" placeholder="Enter password"></label>
+      <button style="width:100%">Sign in</button>
+    </form>
+    <div class="demo-box">
+      <strong>Demo accounts</strong><br>
+      Admin: <code>admin</code> / <code>shop123</code> (Full inventory, FIFO, returns &amp; dead stock)<br>
+      Customer: <code>customer</code> / <code>customer123</code> (Storefront, compare, cart &amp; return requests)
+    </div>
+  </section>
+</main>
+</body>
+</html>

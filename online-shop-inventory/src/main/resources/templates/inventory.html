@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inventory &amp; FIFO · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('inventory')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <div class="page-head">
+    <div>
+      <small class="eyebrow">WAREHOUSE LEDGER</small>
+      <h1>Stock In/Out, FIFO Batches &amp; Movement History</h1>
+      <p>Track stock additions, FIFO batch entry dates and allocations, order deductions, cancellations, and verified returns.</p>
+    </div>
+    <div class="actions">
+      <a class="button secondary" th:href="@{/dead-stock}">Dead Stock Dashboard</a>
+      <a class="button secondary" th:href="@{/returns}">Return &amp; Refund Console</a>
+    </div>
+  </div>
+
+  <!-- Add New FIFO Stock Batch -->
+  <section class="panel">
+    <div class="section-title">
+      <div>
+        <h2>Add Stock Batch (Stock In / FIFO Entry)</h2>
+        <p class="small-note" style="margin:0">Adds a new batch with its entry timestamp and automatically increases available stock.</p>
+      </div>
+    </div>
+    <form th:action="@{/products/0/restock}" method="post" id="restockForm" class="inline"
+          onsubmit="this.action='/products/' + document.getElementById('restockPid').value + '/restock'">
+      <label>Product
+        <select id="restockPid" required>
+          <option th:each="p:${products}" th:value="${p.id()}" th:text="${p.name() + ' (Current: ' + p.stock() + ')'}"></option>
+        </select>
+      </label>
+      <label>Quantity to add
+        <input type="number" name="addQty" min="1" max="100000" value="10" required>
+      </label>
+      <label>Batch entry date &amp; time <small>(optional, defaults to now)</small>
+        <input type="datetime-local" name="addedAt">
+      </label>
+      <label>Note
+        <input type="text" name="note" placeholder="e.g. Supplier shipment #42" maxlength="120">
+      </label>
+      <button>+ Add Stock Batch</button>
+    </form>
+  </section>
+
+  <!-- Stock In and Stock Out Tracking -->
+  <section class="panel">
+    <div class="section-title">
+      <h2>Stock In &amp; Stock Out Summary</h2>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Category</th>
+            <th>Added / Opening In</th>
+            <th>Cancel / Return In</th>
+            <th>Total Stock In</th>
+            <th>Sold / Out</th>
+            <th>Current Stock</th>
+            <th>Active Batches</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(inOut)}"><td colspan="8">No records.</td></tr>
+          <tr th:each="r:${inOut}">
+            <td><b th:text="${r['NAME']}"></b></td>
+            <td><span class="badge" th:text="${r['CATEGORY']}"></span></td>
+            <td class="num qty-pos" th:text="${'+' + r['ADDED_IN']}"></td>
+            <td class="num" th:text="${'+' + r['RETURNED_IN']}"></td>
+            <td class="num"><b th:text="${r['STOCK_IN']}"></b></td>
+            <td class="num qty-neg" th:text="${'-' + r['STOCK_OUT']}"></td>
+            <td class="num"><b th:text="${r['STOCK']}"></b></td>
+            <td class="num"><span class="badge" th:text="${r['ACTIVE_BATCHES'] + ' batch(es)'}"></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- FIFO Stock Batches -->
+  <section class="panel">
+    <div class="section-title">
+      <div>
+        <h2>FIFO Stock Batches</h2>
+        <p class="small-note" style="margin:0">Sorted by oldest entry date first. When an order is placed, stock is allocated from the <b>NEXT OUT (OLDEST)</b> batch first.</p>
+      </div>
+      <div class="actions">
+        <a class="button secondary btn-sm" th:href="@{/inventory(kind=${kindFilter},productId=${productFilter},showAllBatches=${!showAllBatches})}"
+           th:text="${showAllBatches ? 'Hide Depleted Batches' : 'Show Depleted Batches'}"></a>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Batch Code</th>
+            <th>Product</th>
+            <th>Entry Date</th>
+            <th>Entry Time</th>
+            <th>Initial Qty</th>
+            <th>Remaining Qty</th>
+            <th>Capacity</th>
+            <th>FIFO Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(batches)}"><td colspan="8">No batches found.</td></tr>
+          <tr th:each="b:${batches}">
+            <td><code th:text="${b['BATCH_CODE']}"></code></td>
+            <td><b th:text="${b['NAME']}"></b></td>
+            <td th:text="${b['ADDED_DATE']}"></td>
+            <td th:text="${b['ADDED_TIME']}"></td>
+            <td class="num" th:text="${b['INITIAL_QTY']}"></td>
+            <td class="num"><b th:text="${b['QTY_LEFT']}"></b></td>
+            <td style="min-width:120px">
+              <div class="progress"><div th:style="'width:' + ${b['PCT_LEFT']} + '%'"></div></div>
+            </td>
+            <td>
+              <span class="badge st-PACKED" th:if="${b['OLDEST_ACTIVE']}">NEXT OUT (OLDEST)</span>
+              <span class="badge st-ADDED" th:if="${!b['OLDEST_ACTIVE'] and b['QTY_LEFT'] > 0}">QUEUED</span>
+              <span class="badge st-RETURNED" th:if="${b['QTY_LEFT'] == 0}">DEPLETED</span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Stock Movement History -->
+  <section class="panel">
+    <div class="section-title">
+      <h2>Stock Movement History</h2>
+    </div>
+    <form th:action="@{/inventory}" method="get" class="inline">
+      <input type="hidden" name="showAllBatches" th:value="${showAllBatches}">
+      <label>Transaction Type
+        <select name="kind">
+          <option value="">All types</option>
+          <option th:each="k:${movementKinds}" th:value="${k}" th:selected="${k == kindFilter}" th:text="${k}"></option>
+        </select>
+      </label>
+      <label>Product
+        <select name="productId">
+          <option value="">All products</option>
+          <option th:each="p:${products}" th:value="${p.id()}" th:selected="${productFilter != null and productFilter == p.id()}" th:text="${p.name()}"></option>
+        </select>
+      </label>
+      <button class="secondary">Filter History</button>
+      <a class="button secondary" th:href="@{/inventory}" th:if="${!kindFilter.isEmpty() or productFilter != null}">Reset</a>
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Time</th>
+            <th>Product</th>
+            <th>Transaction Type</th>
+            <th>Quantity</th>
+            <th>Order Ref</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(movements)}"><td colspan="7">No stock movements match your filter.</td></tr>
+          <tr th:each="m:${movements}">
+            <td th:text="${m['MOVE_DATE']}"></td>
+            <td th:text="${m['MOVE_TIME']}"></td>
+            <td><b th:text="${m['NAME']}"></b></td>
+            <td><span class="badge" th:classappend="${'st-' + m['KIND']}" th:text="${m['KIND']}"></span></td>
+            <td class="num">
+              <span th:classappend="${m['CHANGE_QTY'] > 0} ? 'qty-pos' : 'qty-neg'"
+                    th:text="${(m['CHANGE_QTY'] > 0 ? '+' : '') + m['CHANGE_QTY']}"></span>
+            </td>
+            <td>
+              <a th:if="${m['ORDER_ID'] != null}" th:href="@{/orders/{id}(id=${m['ORDER_ID']})}" th:text="${'Order #' + m['ORDER_ID']}"></a>
+              <span th:if="${m['ORDER_ID'] == null}">—</span>
+            </td>
+            <td class="wrap" th:text="${m['NOTE']}"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Storefront · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('shop')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <div class="page-head">
+    <div>
+      <small class="eyebrow">CUSTOMER STOREFRONT</small>
+      <h1>Browse, Compare &amp; Shop</h1>
+      <p>Explore specifications, compare up to 4 products side by side, and view purchase-based recommendations.</p>
+    </div>
+    <div class="actions">
+      <a class="button secondary" th:href="@{/insights}">Compare &amp; Suggest</a>
+      <a class="button" th:href="@{/cart}">View Cart (<span th:text="${cartCount}"></span>)</a>
+    </div>
+  </div>
+
+  <section class="panel">
+    <form th:action="@{/shop}" method="get" class="inline">
+      <label>Search products or specs
+        <input name="q" th:value="${q}" placeholder="e.g. wireless, cotton, 750ml..." maxlength="60">
+      </label>
+      <label>Category
+        <select name="category">
+          <option value="">All categories</option>
+          <option th:each="c:${categories}" th:value="${c}" th:selected="${c == selectedCategory}" th:text="${c}"></option>
+        </select>
+      </label>
+      <label>Personalize for customer
+        <input name="customer" list="customerList" th:value="${customer}" placeholder="e.g. Arun Kumar">
+        <datalist id="customerList">
+          <option th:each="c:${knownCustomers}" th:value="${c}"></option>
+        </datalist>
+      </label>
+      <button>Apply</button>
+      <a class="button secondary" th:href="@{/shop}" th:if="${!q.isEmpty() or !selectedCategory.isEmpty() or !customer.isEmpty()}">Reset</a>
+    </form>
+    <div class="pill-bar">
+      <a class="pill" th:href="@{/shop(q=${q},customer=${customer})}" th:classappend="${selectedCategory.isEmpty()} ? 'active'">All</a>
+      <a class="pill" th:each="c:${categories}" th:href="@{/shop(q=${q},category=${c},customer=${customer})}"
+         th:classappend="${c == selectedCategory} ? 'active'" th:text="${c}"></a>
+    </div>
+  </section>
+
+  <!-- Personalized Recommendations Banner when customer is selected -->
+  <section class="panel" th:if="${!customer.isEmpty()}">
+    <div class="section-title">
+      <div>
+        <small class="eyebrow">PURCHASE-BASED PICKS</small>
+        <h2 th:text="${'Recommended for ' + customer}"></h2>
+      </div>
+      <a class="button secondary btn-sm" th:href="@{/insights(customer=${customer})}">Full Affinity Report &rarr;</a>
+    </div>
+    <p class="small-note" th:if="${#lists.isEmpty(picks)}">No category-matched recommendations yet for this customer (either no past purchases or all items in their favorite categories are already bought).</p>
+    <div class="card-grid" th:unless="${#lists.isEmpty(picks)}">
+      <article class="product-card" th:each="r:${picks}">
+        <div>
+          <div class="card-top">
+            <span class="badge" th:text="${r['CATEGORY']}"></span>
+            <span class="badge badge-best" th:text="${r['STOCK'] + ' in stock'}"></span>
+          </div>
+          <div class="card-title" th:text="${r['NAME']}"></div>
+          <div class="price-row">
+            <span class="price-now" th:text="${'₹' + #numbers.formatDecimal(r['PRICE'],1,'COMMA',2,'POINT')}"></span>
+          </div>
+          <p class="small-note" th:text="${r['REASON']}"></p>
+        </div>
+        <div class="card-actions">
+          <form class="mini" th:action="@{/cart/add}" method="post" style="width:100%">
+            <input type="hidden" name="productId" th:value="${r['ID']}">
+            <input type="number" name="quantity" value="1" min="1" max="100">
+            <button style="flex:1">Add to cart</button>
+          </form>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- Product Catalog Grid -->
+  <p class="panel" th:if="${#lists.isEmpty(products)}">No products match your filter.</p>
+  <div class="card-grid" th:unless="${#lists.isEmpty(products)}">
+    <article class="product-card" th:each="p:${products}">
+      <div>
+        <div class="card-top">
+          <span class="badge" th:text="${p.category()}"></span>
+          <span class="badge"
+                th:classappend="${p.stock() == 0} ? 'st-OUT' : (${p.stock() le limit} ? 'st-LOW' : 'st-ADDED')"
+                th:text="${p.stock() == 0 ? 'OUT OF STOCK' : (p.stock() le limit ? 'LOW: ' + p.stock() + ' left' : p.stock() + ' in stock')}"></span>
+        </div>
+        <div class="card-title" th:text="${p.name()}"></div>
+        <div class="price-row">
+          <span class="price-now" th:text="${'₹' + #numbers.formatDecimal(p.price(),1,'COMMA',2,'POINT')}"></span>
+          <span class="price-was" th:if="${p.originalPrice() != null}" th:text="${'₹' + #numbers.formatDecimal(p.originalPrice(),1,'COMMA',2,'POINT')}"></span>
+          <span class="badge badge-promo" th:if="${p.discountPct() > 0}" th:text="${p.discountPct() + '% OFF'}"></span>
+        </div>
+        <div class="spec-chips" style="margin-top:10px" th:unless="${p.specMap().isEmpty()}">
+          <span class="spec-chip" th:each="entry:${p.specMap()}" th:text="${entry.key + ': ' + entry.value}"></span>
+        </div>
+      </div>
+
+      <div class="card-actions">
+        <label style="display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;cursor:pointer">
+          <input type="checkbox" class="compare-check" th:value="${p.id()}" th:data-name="${p.name()}">
+          Compare
+        </label>
+        <form class="mini" th:action="@{/cart/add}" method="post">
+          <input type="hidden" name="productId" th:value="${p.id()}">
+          <input type="number" name="quantity" value="1" min="1" max="100">
+          <button th:disabled="${p.stock() == 0}">Add</button>
+        </form>
+      </div>
+    </article>
+  </div>
+
+  <!-- Floating Compare Bar -->
+  <form id="compareDrawer" class="compare-drawer hidden" th:action="@{/compare}" method="get">
+    <div>
+      <strong id="compareSummary">0 products selected for comparison</strong>
+      <small style="color:#c9e4d6;display:block">Select 2 to 4 products to compare specifications, pricing &amp; stock.</small>
+    </div>
+    <div id="compareHiddenInputs"></div>
+    <div class="actions">
+      <button type="button" class="secondary btn-sm" onclick="clearCompare()">Clear</button>
+      <button type="submit" id="compareSubmitBtn">Compare Selected &rarr;</button>
+    </div>
+  </form>
+
+  <script>
+    (function () {
+      const checks = document.querySelectorAll('.compare-check');
+      const drawer = document.getElementById('compareDrawer');
+      const summary = document.getElementById('compareSummary');
+      const inputs = document.getElementById('compareHiddenInputs');
+      const submitBtn = document.getElementById('compareSubmitBtn');
+
+      function updateDrawer() {
+        const selected = Array.from(checks).filter(c => c.checked).slice(0, 4);
+        inputs.innerHTML = '';
+        selected.forEach(c => {
+          const inp = document.createElement('input');
+          inp.type = 'hidden';
+          inp.name = 'id';
+          inp.value = c.value;
+          inputs.appendChild(inp);
+        });
+        if (selected.length === 0) {
+          drawer.classList.add('hidden');
+        } else {
+          drawer.classList.remove('hidden');
+          summary.textContent = selected.map(c => c.dataset.name).join(' · ') + ' (' + selected.length + '/4)';
+          submitBtn.disabled = selected.length < 2;
+        }
+      }
+
+      checks.forEach(c => c.addEventListener('change', () => {
+        const selected = Array.from(checks).filter(x => x.checked);
+        if (selected.length > 4) {
+          c.checked = false;
+        }
+        updateDrawer();
+      }));
+
+      window.clearCompare = function () {
+        checks.forEach(c => c.checked = false);
+        updateDrawer();
+      };
+    })();
+  </script>
+</main>
+</body>
+</html>

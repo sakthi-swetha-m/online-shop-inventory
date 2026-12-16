@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('home')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <div class="page-head">
+    <div>
+      <small class="eyebrow">OPERATIONS OVERVIEW</small>
+      <h1>Store Dashboard</h1>
+      <p>Live inventory health, FIFO order fulfillment, returns, and dead stock alerts.</p>
+    </div>
+    <div class="actions">
+      <a class="button secondary" th:href="@{/shop}">Customer Storefront</a>
+      <a class="button" th:href="@{/products/new}">+ Add product</a>
+    </div>
+  </div>
+
+  <section class="metrics">
+    <article>
+      <small>Catalog SKUs</small>
+      <strong th:text="${counts['products']}"></strong>
+      <a th:href="@{/products}">Manage catalog &rarr;</a>
+    </article>
+    <article class="info-card">
+      <small>Total Orders</small>
+      <strong th:text="${counts['orders']}"></strong>
+      <a th:href="@{/orders}">Track orders &rarr;</a>
+    </article>
+    <article>
+      <small>Net Revenue</small>
+      <strong th:text="${'₹' + #numbers.formatDecimal(revenue,1,'COMMA',0,'POINT')}"></strong>
+      <a th:href="@{/reports}">Sales report &rarr;</a>
+    </article>
+    <article class="warn-card">
+      <small>Pending / Approved Returns</small>
+      <strong th:text="${pendingReturnsCount}"></strong>
+      <a th:href="@{/returns}">Review returns &rarr;</a>
+    </article>
+    <article class="danger-card">
+      <small>Dead Stock (30+ Days)</small>
+      <strong th:text="${deadStockCount}"></strong>
+      <a th:href="@{/dead-stock}">Open dead stock &rarr;</a>
+    </article>
+  </section>
+
+  <div class="columns">
+    <section class="panel">
+      <div class="section-title">
+        <h2>Order status summary</h2>
+        <a class="button secondary btn-sm" th:href="@{/orders}">All orders</a>
+      </div>
+      <ul class="status-list">
+        <li th:each="s:${statusSummary}">
+          <a th:href="@{/orders(status=${s.key})}"><span class="badge" th:classappend="${'st-' + s.key}" th:text="${s.key}"></span></a>
+          <b class="num" th:text="${s.value}"></b>
+        </li>
+      </ul>
+      <p class="small-note" th:text="${'Sales so far (not cancelled or returned): ₹' + #numbers.formatDecimal(revenue,1,'COMMA',2,'POINT')}"></p>
+    </section>
+
+    <section class="panel">
+      <div class="section-title">
+        <h2>Low-stock alert</h2>
+        <a class="button secondary btn-sm" th:href="@{/inventory}">FIFO &amp; Stock In</a>
+      </div>
+      <p class="small-note" th:text="${'Products with ' + limit + ' or fewer units left.'}"></p>
+      <p class="notice" th:if="${#lists.isEmpty(lowStock)}">All products are well stocked.</p>
+      <ul class="alerts" th:unless="${#lists.isEmpty(lowStock)}">
+        <li th:each="p:${lowStock}">
+          <span><b th:text="${p.name()}"></b> <small th:text="${p.category()}"></small></span>
+          <span class="badge" th:classappend="${p.stock() == 0} ? 'st-CANCELLED' : 'st-PACKED'"
+                th:text="${p.stock() == 0 ? 'OUT OF STOCK' : p.stock() + ' left'}"></span>
+        </li>
+      </ul>
+      <div class="actions">
+        <a class="button secondary" th:href="@{/products}">Update stock</a>
+        <a class="button secondary" th:href="@{/returns}">Returns (<span th:text="${returnSummary['PENDING']}"></span> pending)</a>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="section-title">
+      <h2>Recent orders</h2>
+      <a class="button secondary btn-sm" th:href="@{/cart}">Cart (<span th:text="${counts['cart']}"></span> items)</a>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Customer</th><th>Created</th><th>Status</th><th>Total</th><th></th></tr>
+        </thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(recent)}"><td colspan="6">No orders yet. Add products to the cart and check out.</td></tr>
+          <tr th:each="o:${recent}">
+            <td class="num" th:text="${'#' + o.id()}"></td>
+            <td th:text="${o.customer()}"></td>
+            <td th:text="${#temporals.format(o.createdAt(),'dd MMM yyyy HH:mm')}"></td>
+            <td><span class="badge" th:classappend="${'st-' + o.status()}" th:text="${o.status()}"></span></td>
+            <td class="num" th:text="${'₹' + #numbers.formatDecimal(o.total(),1,'COMMA',2,'POINT')}"></td>
+            <td><a class="button secondary btn-sm" th:href="@{/orders/{id}(id=${o.id()})}">Details</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Online Shopping &amp; Inventory System · Java + Spring Boot</footer>
+</main>
+</body>
+</html>

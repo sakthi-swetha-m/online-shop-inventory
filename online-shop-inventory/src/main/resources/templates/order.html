@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order details · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('orders')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <section class="panel">
+    <div class="bus-head">
+      <div>
+        <small class="eyebrow">ORDER RECORD</small>
+        <h2 th:text="${'#' + o.id() + ' · ' + o.customer()}"></h2>
+      </div>
+      <span class="badge" th:classappend="${'st-' + o.status()}" th:text="${o.status()}"></span>
+    </div>
+
+    <ol class="stops" th:if="${flowIdx >= 0}">
+      <li th:each="s,it:${flow}" th:text="${s}" th:classappend="${it.index lt flowIdx} ? 'passed' : (${it.index == flowIdx} ? 'here' : '')"></li>
+    </ol>
+
+    <dl class="details">
+      <dt>Customer</dt><dd th:text="${o.customer()}"></dd>
+      <dt>Address</dt><dd th:text="${o.address()}"></dd>
+      <dt>Created</dt><dd th:text="${#temporals.format(o.createdAt(),'dd MMM yyyy HH:mm')}"></dd>
+      <dt>Total</dt><dd class="num" th:text="${'₹' + #numbers.formatDecimal(o.total(),1,'COMMA',2,'POINT')}"></dd>
+    </dl>
+
+    <div class="actions">
+      <form th:if="${next != null and !isCustomer}" th:action="@{/orders/{id}/advance(id=${o.id()})}" method="post">
+        <button th:text="${'Mark as ' + next}"></button>
+      </form>
+      <form th:if="${canCancel}" th:action="@{/orders/{id}/cancel(id=${o.id()})}" method="post">
+        <button class="danger">Cancel order</button>
+      </form>
+      <form th:if="${canReturn and !isCustomer}" th:action="@{/orders/{id}/return(id=${o.id()})}" method="post" class="mini">
+        <input name="reason" placeholder="Direct return reason" maxlength="100" required style="width:180px">
+        <button class="danger">Direct Return &amp; Refund</button>
+      </form>
+      <a class="button secondary" th:href="@{/orders/{id}/invoice(id=${o.id()})}">Printable invoice</a>
+      <a class="button secondary" th:href="@{/orders}">&larr; All orders</a>
+    </div>
+    <p class="small-note">Cancel works while PLACED or PACKED (restores FIFO batches). Delivered orders can submit a Return Request below for admin approval and verified restocking.</p>
+  </section>
+
+  <!-- Customer Return Request & Refund Status Card -->
+  <section class="panel" th:if="${o.status() == 'DELIVERED' or returnReq != null}">
+    <div class="section-title">
+      <h2>Return Request &amp; Refund Status</h2>
+      <a class="button secondary btn-sm" th:href="@{/returns}">Open Returns Console</a>
+    </div>
+
+    <!-- Submit Return Request if eligible -->
+    <div th:if="${o.status() == 'DELIVERED' and (returnReq == null or returnReq.requestStatus() == 'REJECTED')}">
+      <p class="small-note">Submit a return request for admin review. Stock will only be restored after the returned items are verified.</p>
+      <form th:action="@{/orders/{id}/request-return(id=${o.id()})}" method="post" class="inline">
+        <label>Return reason
+          <input name="reason" placeholder="Describe why you are returning this order..." required minlength="3" maxlength="200">
+        </label>
+        <button>Submit Return Request</button>
+      </form>
+    </div>
+
+    <!-- Active or Historical Return Request Details -->
+    <div th:if="${returnReq != null}" style="margin-top:10px">
+      <dl class="details">
+        <dt>Request #</dt><dd th:text="${'#' + returnReq.id()}"></dd>
+        <dt>Request Status</dt><dd><span class="badge" th:classappend="${'st-' + returnReq.requestStatus()}" th:text="${returnReq.requestStatus()}"></span></dd>
+        <dt>Refund Status</dt><dd><span class="badge" th:classappend="${'st-' + returnReq.refundStatus()}" th:text="${returnReq.refundStatus()}"></span></dd>
+        <dt>Reason</dt><dd th:text="${returnReq.reason()}"></dd>
+        <dt th:if="${!returnReq.adminNote().isEmpty()}">Admin Note</dt><dd th:if="${!returnReq.adminNote().isEmpty()}" th:text="${returnReq.adminNote()}"></dd>
+      </dl>
+
+      <div class="actions" th:if="${!isCustomer}">
+        <form th:if="${returnReq.requestStatus() == 'PENDING'}" th:action="@{/returns/{id}/approve(id=${returnReq.id()})}" method="post" class="mini">
+          <input name="adminNote" placeholder="Approval note" maxlength="200" style="width:160px">
+          <button>Approve Request</button>
+        </form>
+        <form th:if="${returnReq.requestStatus() == 'PENDING'}" th:action="@{/returns/{id}/reject(id=${returnReq.id()})}" method="post" class="mini">
+          <input name="adminNote" placeholder="Rejection reason" maxlength="200" style="width:160px">
+          <button class="danger">Reject Request</button>
+        </form>
+        <form th:if="${returnReq.requestStatus() == 'APPROVED'}" th:action="@{/returns/{id}/verify(id=${returnReq.id()})}" method="post">
+          <input type="hidden" name="completeRefund" value="true">
+          <button>Verify Return, Restock &amp; Refund</button>
+        </form>
+        <form th:if="${returnReq.requestStatus() == 'VERIFIED' and returnReq.refundStatus() == 'PROCESSING'}" th:action="@{/returns/{id}/refund(id=${returnReq.id()})}" method="post">
+          <button>Mark Refund Completed</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <div class="columns wide-left">
+    <section class="panel">
+      <h2>Order lines</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Product</th><th>Qty</th><th>Unit price</th><th>Line total</th></tr></thead>
+          <tbody>
+            <tr th:each="l:${lines}">
+              <td><b th:text="${l.name()}"></b></td>
+              <td class="num" th:text="${l.quantity()}"></td>
+              <td class="num" th:text="${'₹' + #numbers.formatDecimal(l.unitPrice(),1,'COMMA',2,'POINT')}"></td>
+              <td class="num"><b th:text="${'₹' + #numbers.formatDecimal(l.lineTotal(),1,'COMMA',2,'POINT')}"></b></td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr><th colspan="3">Total</th><th class="num" th:text="${'₹' + #numbers.formatDecimal(o.total(),1,'COMMA',2,'POINT')}"></th></tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <!-- FIFO Batch Allocations -->
+      <div style="margin-top:18px" th:unless="${#lists.isEmpty(allocations)}">
+        <h3>FIFO Batch Allocation</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Batch</th><th>Product</th><th>Allocated Qty</th><th>Batch Entry Date</th></tr></thead>
+            <tbody>
+              <tr th:each="a:${allocations}">
+                <td><code th:text="${a.batchCode()}"></code></td>
+                <td th:text="${a.productName()}"></td>
+                <td class="num" th:text="${a.qty()}"></td>
+                <td th:text="${#temporals.format(a.addedAt(),'dd MMM yyyy HH:mm')}"></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Order History</h2>
+      <ul class="timeline">
+        <li th:each="h:${history}">
+          <span class="badge" th:classappend="${'st-' + h.status()}" th:text="${h.status()}"></span>
+          <small th:text="${#temporals.format(h.changedAt(),'dd MMM yyyy HH:mm')}"></small>
+          <span th:if="${h.note() != null}" th:text="${h.note()}"></span>
+        </li>
+      </ul>
+    </section>
+  </div>
+</main>
+</body>
+</html>

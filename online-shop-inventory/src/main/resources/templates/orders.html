@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Orders · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('orders')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <section class="panel">
+    <div class="section-title">
+      <div>
+        <small class="eyebrow">ORDER TRACKING</small>
+        <h2>Orders</h2>
+      </div>
+      <a class="button secondary" th:href="@{/returns}">Return &amp; Refund Console</a>
+    </div>
+
+    <div class="pill-bar">
+      <a class="pill" th:href="@{/orders(q=${q})}" th:classappend="${status.isEmpty()} ? 'active'">All</a>
+      <a class="pill" th:each="s:${statuses}" th:href="@{/orders(q=${q},status=${s})}"
+         th:classappend="${s == status} ? 'active'" th:text="${s}"></a>
+    </div>
+
+    <form th:action="@{/orders}" method="get" class="inline">
+      <label>Search by order number or customer<input name="q" th:value="${q}" maxlength="40" placeholder="e.g. #1 or Arun"></label>
+      <label>Status
+        <select name="status">
+          <option value="">All</option>
+          <option th:each="s:${statuses}" th:value="${s}" th:selected="${s == status}" th:text="${s}"></option>
+        </select>
+      </label>
+      <button class="secondary">Search</button>
+      <a class="button secondary" th:href="@{/orders}" th:if="${!q.isEmpty() or !status.isEmpty()}">Clear</a>
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Customer</th><th>Address</th><th>Created</th><th>Status</th><th>Total</th><th></th></tr></thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(orders)}"><td colspan="7">No orders found.</td></tr>
+          <tr th:each="o:${orders}">
+            <td class="num" th:text="${'#' + o.id()}"></td>
+            <td><b th:text="${o.customer()}"></b></td>
+            <td class="wrap" th:text="${o.address()}"></td>
+            <td th:text="${#temporals.format(o.createdAt(),'dd MMM yyyy HH:mm')}"></td>
+            <td><span class="badge" th:classappend="${'st-' + o.status()}" th:text="${o.status()}"></span></td>
+            <td class="num" th:text="${'₹' + #numbers.formatDecimal(o.total(),1,'COMMA',2,'POINT')}"></td>
+            <td><a class="button secondary btn-sm" th:href="@{/orders/{id}(id=${o.id()})}">Details</a></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

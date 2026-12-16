@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title th:text="${title}"></title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main class="narrow">
+  <header th:replace="~{fragments :: nav('products')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <section class="panel">
+    <small class="eyebrow">CATALOG ITEM</small>
+    <h2 th:text="${title}"></h2>
+    <p class="small-note">All fields are validated on the server. Adding stock creates a tracked FIFO batch and stock movement entry.</p>
+    <form th:action="@{${action}}" method="post">
+      <label>Name<input name="name" th:value="${f['name']}" required maxlength="80" placeholder="e.g. Wireless Mouse"></label>
+      <label>Category<input name="category" th:value="${f['category']}" required maxlength="40" placeholder="Electronics, Fashion, Home, Stationery..."></label>
+      <div class="fields">
+        <label>Price · ₹<input name="price" th:value="${f['price']}" required inputmode="decimal" placeholder="799.00"></label>
+        <label>Stock<input name="stock" th:value="${f['stock']}" required inputmode="numeric"></label>
+      </div>
+      <label>Specifications <small>(separate attributes with semicolons, e.g. <code>Material: Cotton; Fit: Regular; GSM: 180</code>)</small>
+        <textarea name="specs" rows="3" maxlength="500" th:text="${f['specs']}" placeholder="Connectivity: USB-C; Warranty: 1 Year; Weight: 120g"></textarea>
+      </label>
+      <div class="actions">
+        <button>Save product</button>
+        <a class="button secondary" th:href="@{/products}">Cancel</a>
+      </div>
+    </form>
+  </section>
+</main>
+</body>
+</html>

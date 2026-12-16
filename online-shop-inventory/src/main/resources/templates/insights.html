@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compare &amp; Suggest · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('insights')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <div class="page-head">
+    <div>
+      <small class="eyebrow">CUSTOMER INSIGHTS</small>
+      <h1>Product Comparison &amp; Recommendations</h1>
+      <p>Compare products side by side by price, category, specifications, and stock availability, or get purchase-based suggestions.</p>
+    </div>
+  </div>
+
+  <!-- 1. Product Comparison -->
+  <section class="panel">
+    <div class="section-title">
+      <div>
+        <h2>Compare Products (2 to 4 items)</h2>
+        <p class="small-note" style="margin:0">Select products below to evaluate pricing, specifications, and real-time stock availability.</p>
+      </div>
+      <a class="button secondary btn-sm" th:href="@{/insights}" th:if="${!#lists.isEmpty(compared)}">Clear comparison</a>
+    </div>
+
+    <form th:action="@{/insights}" method="get" class="fields-4" style="margin-top:12px">
+      <input type="hidden" name="customer" th:value="${customer}" th:if="${!customer.isEmpty()}">
+      <label>Product 1
+        <select name="id">
+          <option value="">-- Select --</option>
+          <option th:each="p:${products}" th:value="${p.id()}"
+                  th:selected="${selectedIds.size() > 0 and selectedIds[0] == p.id()}"
+                  th:text="${p.name() + ' (₹' + p.price() + ')'}"></option>
+        </select>
+      </label>
+      <label>Product 2
+        <select name="id">
+          <option value="">-- Select --</option>
+          <option th:each="p:${products}" th:value="${p.id()}"
+                  th:selected="${selectedIds.size() > 1 and selectedIds[1] == p.id()}"
+                  th:text="${p.name() + ' (₹' + p.price() + ')'}"></option>
+        </select>
+      </label>
+      <label>Product 3
+        <select name="id">
+          <option value="">-- Select --</option>
+          <option th:each="p:${products}" th:value="${p.id()}"
+                  th:selected="${selectedIds.size() > 2 and selectedIds[2] == p.id()}"
+                  th:text="${p.name() + ' (₹' + p.price() + ')'}"></option>
+        </select>
+      </label>
+      <label>Product 4 (Optional)
+        <select name="id">
+          <option value="">-- None --</option>
+          <option th:each="p:${products}" th:value="${p.id()}"
+                  th:selected="${selectedIds.size() > 3 and selectedIds[3] == p.id()}"
+                  th:text="${p.name() + ' (₹' + p.price() + ')'}"></option>
+        </select>
+      </label>
+      <div style="grid-column:1 / -1">
+        <button>Compare Selected Products</button>
+      </div>
+    </form>
+
+    <div class="table-wrap" style="margin-top:16px" th:unless="${#lists.isEmpty(compared)}">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th class="attr-col">Attribute</th>
+            <th th:each="r:${compared}">
+              <div th:text="${r['NAME']}" style="font-size:14px;color:var(--text)"></div>
+              <small th:text="${'SKU #' + r['ID']}"></small>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th class="attr-col">Category</th>
+            <td th:each="r:${compared}"><span class="badge" th:text="${r['CATEGORY']}"></span></td>
+          </tr>
+          <tr>
+            <th class="attr-col">Price</th>
+            <td th:each="r:${compared}" th:classappend="${bestPriceId != null and bestPriceId == r['ID']} ? 'best-cell'">
+              <b class="price-now" style="font-size:16px" th:text="${'₹' + #numbers.formatDecimal(r['PRICE'],1,'COMMA',2,'POINT')}"></b>
+              <span class="badge badge-best" th:if="${bestPriceId != null and bestPriceId == r['ID'] and compared.size() > 1}">Lowest Price</span>
+              <div th:if="${r['ORIGINAL_PRICE'] != null}">
+                <small class="price-was" th:text="${'₹' + #numbers.formatDecimal(r['ORIGINAL_PRICE'],1,'COMMA',2,'POINT')}"></small>
+                <span class="badge badge-promo" th:text="${r['DISCOUNT_PCT'] + '% OFF'}"></span>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <th class="attr-col">Stock Availability</th>
+            <td th:each="r:${compared}" th:classappend="${highestStockId != null and highestStockId == r['ID']} ? 'best-cell'">
+              <span class="badge"
+                    th:classappend="${r['STOCK'] == 0} ? 'st-OUT' : (${r['STOCK'] le 5} ? 'st-LOW' : 'st-ADDED')"
+                    th:text="${r['AVAILABILITY'] + ' (' + r['STOCK'] + ' units)'}"></span>
+              <span class="badge badge-best" th:if="${highestStockId != null and highestStockId == r['ID'] and compared.size() > 1}">Most Stock</span>
+            </td>
+          </tr>
+          <tr>
+            <th class="attr-col">Units Sold</th>
+            <td th:each="r:${compared}" class="num" th:text="${r['SOLD'] + ' sold'}"></td>
+          </tr>
+          <tr th:each="key:${specKeys}">
+            <th class="attr-col" th:text="${key}"></th>
+            <td th:each="r:${compared}" class="wrap"
+                th:text="${r['SPEC_MAP'].containsKey(key) ? r['SPEC_MAP'].get(key) : '—'}"></td>
+          </tr>
+          <tr th:if="${#lists.isEmpty(specKeys)}">
+            <th class="attr-col">Specifications</th>
+            <td th:each="r:${compared}" class="wrap">No specifications recorded.</td>
+          </tr>
+          <tr>
+            <th class="attr-col">Action</th>
+            <td th:each="r:${compared}">
+              <form class="mini" th:action="@{/cart/add}" method="post">
+                <input type="hidden" name="productId" th:value="${r['ID']}">
+                <input type="number" name="quantity" value="1" min="1" max="100">
+                <button th:disabled="${r['STOCK'] == 0}">Add to cart</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="small-note" th:if="${#lists.isEmpty(compared)}">Choose 2 to 4 products above and click <b>Compare Selected Products</b> to see a side-by-side matrix.</p>
+  </section>
+
+  <!-- 2. Purchase-Based Recommendations -->
+  <section class="panel">
+    <div class="section-title">
+      <div>
+        <h2>Purchase-Based Product Recommendations</h2>
+        <p class="small-note" style="margin:0">Analyzes a customer's past non-cancelled orders and recommends in-stock products from their frequently purchased categories.</p>
+      </div>
+    </div>
+
+    <form th:action="@{/insights}" method="get" class="inline">
+      <input type="hidden" name="id" th:each="sid:${selectedIds}" th:value="${sid}">
+      <label>Select or enter customer name
+        <input name="customer" list="customerNames" th:value="${customer}" placeholder="e.g. Arun Kumar" required>
+        <datalist id="customerNames">
+          <option th:each="c:${knownCustomers}" th:value="${c}"></option>
+        </datalist>
+      </label>
+      <button>Get Recommendations</button>
+    </form>
+
+    <div class="pill-bar" th:unless="${#lists.isEmpty(knownCustomers)}">
+      <small>Quick select customer:</small>
+      <a class="pill" th:each="c:${knownCustomers}" th:href="@{/insights(customer=${c})}"
+         th:classappend="${c.equalsIgnoreCase(customer)} ? 'active'" th:text="${c}"></a>
+    </div>
+
+    <!-- Customer Affinity Profile -->
+    <div th:if="${!customer.isEmpty()}" style="margin-top:14px">
+      <div class="columns wide-right">
+        <div class="panel" style="margin-bottom:0;background:var(--surface-alt)">
+          <h3>Customer Purchase Affinity</h3>
+          <p class="small-note" th:if="${#lists.isEmpty(affinity)}" th:text="${'No completed purchase history found for ' + customer + '.'}"></p>
+          <div class="table-wrap" th:unless="${#lists.isEmpty(affinity)}">
+            <table>
+              <thead><tr><th>Category</th><th>Orders</th><th>Units</th><th>Spent</th></tr></thead>
+              <tbody>
+                <tr th:each="a:${affinity}">
+                  <td><span class="badge" th:text="${a['CATEGORY']}"></span></td>
+                  <td class="num" th:text="${a['ORDERS_COUNT']}"></td>
+                  <td class="num"><b th:text="${a['UNITS_BOUGHT']}"></b></td>
+                  <td class="num" th:text="${'₹' + #numbers.formatDecimal(a['TOTAL_SPENT'],1,'COMMA',2,'POINT')}"></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <h3 th:text="${'Recommended for ' + customer}"></h3>
+          <p class="small-note" th:if="${#lists.isEmpty(picks)}">No new unpurchased products remain in this customer's purchased categories. Showing trending items below.</p>
+          <div class="card-grid" th:unless="${#lists.isEmpty(picks)}">
+            <article class="product-card" th:each="r:${picks}">
+              <div>
+                <div class="card-top">
+                  <span class="badge" th:text="${r['CATEGORY']}"></span>
+                  <span class="badge badge-best" th:text="${r['STOCK'] + ' in stock'}"></span>
+                </div>
+                <div class="card-title" th:text="${r['NAME']}"></div>
+                <div class="price-row">
+                  <span class="price-now" th:text="${'₹' + #numbers.formatDecimal(r['PRICE'],1,'COMMA',2,'POINT')}"></span>
+                </div>
+                <p class="small-note" th:text="${r['REASON']}"></p>
+              </div>
+              <div class="card-actions">
+                <form class="mini" th:action="@{/cart/add}" method="post" style="width:100%">
+                  <input type="hidden" name="productId" th:value="${r['ID']}">
+                  <input type="number" name="quantity" value="1" min="1" max="100">
+                  <button style="flex:1">Add to cart</button>
+                </form>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trending / Storewide Popular Fallback -->
+    <div style="margin-top:20px" th:unless="${#lists.isEmpty(trending)}">
+      <h3>Popular In-Stock Products</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Units sold</th><th></th></tr></thead>
+          <tbody>
+            <tr th:each="r:${trending}">
+              <td><b th:text="${r['NAME']}"></b></td>
+              <td><span class="badge" th:text="${r['CATEGORY']}"></span></td>
+              <td class="num" th:text="${'₹' + #numbers.formatDecimal(r['PRICE'],1,'COMMA',2,'POINT')}"></td>
+              <td class="num" th:text="${r['STOCK']}"></td>
+              <td class="num" th:text="${r['SOLD']}"></td>
+              <td>
+                <form class="mini" th:action="@{/cart/add}" method="post">
+                  <input type="hidden" name="productId" th:value="${r['ID']}">
+                  <input type="number" name="quantity" value="1" min="1" max="100">
+                  <button>Add</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

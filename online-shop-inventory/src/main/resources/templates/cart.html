@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cart · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('cart')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <div class="columns wide-left">
+    <section class="panel">
+      <div class="section-title">
+        <h2>Shopping Cart</h2>
+        <a class="button secondary btn-sm" th:href="@{/shop}">Continue Shopping</a>
+      </div>
+      <p class="small-note" th:if="${#lists.isEmpty(lines)}">Your cart is empty. <a th:href="@{/shop}">Browse storefront</a> or <a th:href="@{/products}" th:if="${!isCustomer}">catalog</a>.</p>
+      <div class="table-wrap" th:unless="${#lists.isEmpty(lines)}">
+        <table>
+          <thead><tr><th>Product</th><th>Price</th><th>Quantity</th><th>Line total</th><th></th></tr></thead>
+          <tbody>
+            <tr th:each="l:${lines}">
+              <td>
+                <b th:text="${l.name()}"></b>
+                <br><small class="warn" th:if="${l.quantity() > l.stock()}" th:text="${'Only ' + l.stock() + ' in stock now'}"></small>
+              </td>
+              <td class="num" th:text="${'₹' + #numbers.formatDecimal(l.price(),1,'COMMA',2,'POINT')}"></td>
+              <td>
+                <form class="mini" th:action="@{/cart/{id}/update(id=${l.productId()})}" method="post">
+                  <input type="number" name="quantity" th:value="${l.quantity()}" min="1" max="100">
+                  <button class="secondary">Update</button>
+                </form>
+              </td>
+              <td class="num"><b th:text="${'₹' + #numbers.formatDecimal(l.lineTotal(),1,'COMMA',2,'POINT')}"></b></td>
+              <td>
+                <form th:action="@{/cart/{id}/remove(id=${l.productId()})}" method="post">
+                  <button class="danger btn-sm">Remove</button>
+                </form>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <th colspan="3">Order Total</th>
+              <th colspan="2" class="num" th:text="${'₹' + #numbers.formatDecimal(total,1,'COMMA',2,'POINT')}"></th>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Checkout</h2>
+      <p class="small-note">Placing the order deducts stock from the oldest available FIFO batch first and locks in today's prices.</p>
+      <form th:action="@{/checkout}" method="post">
+        <label>Customer name
+          <input name="customer" list="cartCustomers" required maxlength="60" placeholder="Arun Kumar" th:value="${customer}">
+          <datalist id="cartCustomers">
+            <option th:each="c:${knownCustomers}" th:value="${c}"></option>
+          </datalist>
+        </label>
+        <label>Delivery address
+          <input name="address" required maxlength="200" placeholder="12 Main Street, Madurai">
+        </label>
+        <button th:disabled="${#lists.isEmpty(lines)}" style="width:100%">Place order</button>
+      </form>
+
+      <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border)" th:unless="${#lists.isEmpty(knownCustomers)}">
+        <small>Preview customer recommendations:</small>
+        <div class="pill-bar" style="margin-top:6px;margin-bottom:0">
+          <a class="pill" th:each="c:${knownCustomers}" th:href="@{/cart(customer=${c})}"
+             th:classappend="${c.equalsIgnoreCase(customer)} ? 'active'" th:text="${c}"></a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" th:if="${!customer.isEmpty() and !#lists.isEmpty(picks)}">
+    <div class="section-title">
+      <h2 th:text="${'Frequently Purchased Category Picks for ' + customer}"></h2>
+      <a class="button secondary btn-sm" th:href="@{/insights(customer=${customer})}">View all insights</a>
+    </div>
+    <div class="card-grid">
+      <article class="product-card" th:each="r:${picks}">
+        <div>
+          <span class="badge" th:text="${r['CATEGORY']}"></span>
+          <div class="card-title" th:text="${r['NAME']}"></div>
+          <div class="price-row"><span class="price-now" th:text="${'₹' + #numbers.formatDecimal(r['PRICE'],1,'COMMA',2,'POINT')}"></span></div>
+          <p class="small-note" th:text="${r['REASON']}"></p>
+        </div>
+        <div class="card-actions">
+          <form class="mini" th:action="@{/cart/add}" method="post" style="width:100%">
+            <input type="hidden" name="productId" th:value="${r['ID']}">
+            <input type="number" name="quantity" value="1" min="1" max="100">
+            <button style="flex:1">Add to cart</button>
+          </form>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+</body>
+</html>

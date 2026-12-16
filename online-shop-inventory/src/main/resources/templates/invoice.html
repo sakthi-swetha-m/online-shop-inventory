@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main class="narrow">
+  <p class="no-print">
+    <a class="button secondary" th:href="@{/orders/{id}(id=${o.id()})}">&larr; Back to order</a>
+    <button type="button" class="secondary" onclick="window.print()">Print Invoice</button>
+    <span class="small-note">Press Ctrl+P to print or save as PDF.</span>
+  </p>
+  <section class="panel ticket">
+    <div class="bus-head">
+      <div>
+        <small class="eyebrow">INVOICE</small>
+        <h1 th:text="${'INV-' + #numbers.formatInteger(o.id(),6)}"></h1>
+      </div>
+      <span class="badge" th:classappend="${'st-' + o.status()}" th:text="${o.status()}"></span>
+    </div>
+    <dl class="details">
+      <dt>Customer</dt><dd th:text="${o.customer()}"></dd>
+      <dt>Delivery address</dt><dd th:text="${o.address()}"></dd>
+      <dt>Order date</dt><dd th:text="${#temporals.format(o.createdAt(),'dd MMM yyyy HH:mm')}"></dd>
+      <dt>Order number</dt><dd th:text="${'#' + o.id()}"></dd>
+    </dl>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+        <tbody>
+          <tr th:each="l:${lines}">
+            <td th:text="${l.name()}"></td>
+            <td class="num" th:text="${l.quantity()}"></td>
+            <td class="num" th:text="${'₹' + #numbers.formatDecimal(l.unitPrice(),1,'COMMA',2,'POINT')}"></td>
+            <td class="num" th:text="${'₹' + #numbers.formatDecimal(l.lineTotal(),1,'COMMA',2,'POINT')}"></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr><th colspan="3">Total</th><th class="num" th:text="${'₹' + #numbers.formatDecimal(o.total(),1,'COMMA',2,'POINT')}"></th></tr>
+        </tfoot>
+      </table>
+    </div>
+    <p class="small-note">Prices are captured at checkout. This is a demo invoice; no live payment was taken.</p>
+  </section>
+</main>
+</body>
+</html>

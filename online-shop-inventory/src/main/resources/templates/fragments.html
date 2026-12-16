@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"><body>
+<header th:fragment="nav(active)" class="topbar">
+  <div class="brand">
+    <div class="brand-row">
+      <small th:text="${isCustomer} ? 'CUSTOMER PORTAL' : 'STORE &amp; INVENTORY'"></small>
+      <span class="role-pill" th:text="${isCustomer} ? 'Customer' : 'Admin'"></span>
+    </div>
+    <h1>Online Shopping &amp; Inventory</h1>
+  </div>
+  <nav>
+    <a th:if="${!isCustomer}" th:href="@{/}" th:classappend="${active == 'home'} ? 'on'">Dashboard</a>
+    <a th:href="@{/shop}" th:classappend="${active == 'shop'} ? 'on'">Storefront</a>
+    <a th:if="${!isCustomer}" th:href="@{/products}" th:classappend="${active == 'products'} ? 'on'">Catalog</a>
+    <a th:href="@{/insights}" th:classappend="${active == 'insights'} ? 'on'">Compare &amp; Suggest</a>
+    <a th:href="@{/cart}" th:classappend="${active == 'cart'} ? 'on'">
+      Cart <span class="nav-count" th:if="${cartCount != null and cartCount > 0}" th:text="${cartCount}"></span>
+    </a>
+    <a th:href="@{/orders}" th:classappend="${active == 'orders'} ? 'on'">Orders</a>
+    <a th:href="@{/returns}" th:classappend="${active == 'returns'} ? 'on'">
+      Returns <span class="nav-count" th:if="${pendingReturnsCount != null and pendingReturnsCount > 0}" th:text="${pendingReturnsCount}"></span>
+    </a>
+    <a th:if="${!isCustomer}" th:href="@{/dead-stock}" th:classappend="${active == 'dead-stock'} ? 'on'">Dead Stock</a>
+    <a th:if="${!isCustomer}" th:href="@{/inventory}" th:classappend="${active == 'inventory'} ? 'on'">Inventory &amp; FIFO</a>
+    <a th:if="${!isCustomer}" th:href="@{/reports}" th:classappend="${active == 'reports'} ? 'on'">Reports</a>
+    <form th:action="@{/logout}" method="post"><button class="secondary signout-btn">Sign out</button></form>
+  </nav>
+</header>
+<div th:fragment="msgs">
+  <p class="notice" th:if="${message}" th:text="${message}"></p>
+  <p class="error" th:if="${error}" th:text="${error}"></p>
+</div>
+</body></html>

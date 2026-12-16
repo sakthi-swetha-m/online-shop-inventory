@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catalog · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('products')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <section class="panel">
+    <div class="section-title">
+      <div>
+        <small class="eyebrow">CATALOG &amp; STOCK CONTROL</small>
+        <h2>Products</h2>
+      </div>
+      <div class="actions">
+        <a class="button secondary" th:href="@{/insights}">Compare Products</a>
+        <a class="button" th:href="@{/products/new}">+ Add product</a>
+      </div>
+    </div>
+
+    <form th:action="@{/products}" method="get" class="inline">
+      <label>Search by name, category or specification
+        <input name="q" th:value="${q}" placeholder="e.g. mouse or fashion or USB-C" maxlength="40">
+      </label>
+      <label>Category
+        <select name="category">
+          <option value="">All categories</option>
+          <option th:each="c:${categories}" th:value="${c}" th:selected="${c == selectedCategory}" th:text="${c}"></option>
+        </select>
+      </label>
+      <button class="secondary">Search</button>
+      <a class="button secondary" th:href="@{/products}" th:if="${!q.isEmpty() or !selectedCategory.isEmpty()}">Clear</a>
+    </form>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Product &amp; Specifications</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Add to cart</th>
+            <th>Add batch (+In)</th>
+            <th>Set stock</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(products)}"><td colspan="9">No products match your search.</td></tr>
+          <tr th:each="p:${products}">
+            <td class="num" th:text="${p.id()}"></td>
+            <td class="wrap">
+              <b th:text="${p.name()}"></b>
+              <span class="badge badge-promo" th:if="${p.discountPct() > 0}" th:text="${p.discountPct() + '% OFF'}"></span>
+              <div th:if="${!p.specs().isEmpty()}"><small th:text="${p.specs()}"></small></div>
+            </td>
+            <td><span class="badge" th:text="${p.category()}"></span></td>
+            <td class="num">
+              <b th:text="${'₹' + #numbers.formatDecimal(p.price(),1,'COMMA',2,'POINT')}"></b>
+              <div th:if="${p.originalPrice() != null}">
+                <small class="price-was" th:text="${'₹' + #numbers.formatDecimal(p.originalPrice(),1,'COMMA',2,'POINT')}"></small>
+              </div>
+            </td>
+            <td class="num">
+              <b th:text="${p.stock()}"></b>
+              <span class="badge st-CANCELLED" th:if="${p.stock() == 0}">OUT</span>
+              <span class="badge st-PACKED" th:if="${p.stock() > 0 and p.stock() le limit}">LOW</span>
+            </td>
+            <td>
+              <form class="mini" th:action="@{/cart/add}" method="post">
+                <input type="hidden" name="productId" th:value="${p.id()}">
+                <input type="number" name="quantity" value="1" min="1" max="100">
+                <button th:disabled="${p.stock() == 0}">Add</button>
+              </form>
+            </td>
+            <td>
+              <form class="mini" th:action="@{/products/{id}/restock(id=${p.id()})}" method="post">
+                <input type="number" name="addQty" value="10" min="1" max="100000" title="Add new FIFO batch">
+                <button class="secondary" title="Increase stock and create a new FIFO batch">+Batch</button>
+              </form>
+            </td>
+            <td>
+              <form class="mini" th:action="@{/products/{id}/stock(id=${p.id()})}" method="post">
+                <input type="number" name="stock" th:value="${p.stock()}" min="0" max="100000">
+                <button class="secondary">Set</button>
+              </form>
+            </td>
+            <td>
+              <a class="button secondary btn-sm" th:href="@{/products/{id}/edit(id=${p.id()})}">Edit</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

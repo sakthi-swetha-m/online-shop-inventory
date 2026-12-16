@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('reports')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <section class="panel">
+    <div class="section-title">
+      <div>
+        <small class="eyebrow">ANALYTICS</small>
+        <h2>Category-wise Sales Report</h2>
+      </div>
+      <a class="button secondary btn-sm" th:href="@{/dead-stock}">Dead Stock Report</a>
+    </div>
+    <p class="small-note">Counts every order that is not CANCELLED or RETURNED.</p>
+    <p class="small-note" th:if="${#lists.isEmpty(sales)}">No sales yet.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(sales)}">
+      <table>
+        <thead><tr><th>Category</th><th>Units sold</th><th>Revenue</th><th class="barcol">Revenue share</th></tr></thead>
+        <tbody>
+          <tr th:each="s:${sales}">
+            <td><span class="badge" th:text="${s.category()}"></span></td>
+            <td class="num" th:text="${s.units()}"></td>
+            <td class="num"><b th:text="${'₹' + #numbers.formatDecimal(s.revenue(),1,'COMMA',2,'POINT')}"></b></td>
+            <td class="barcol"><div class="progress"><div th:style="'width:' + ${s.pct()} + '%'"></div></div></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr><th colspan="2">All categories</th><th colspan="2" class="num" th:text="${'₹' + #numbers.formatDecimal(revenue,1,'COMMA',2,'POINT')}"></th></tr>
+        </tfoot>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

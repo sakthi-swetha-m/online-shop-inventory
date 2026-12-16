@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Returns &amp; Refunds · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('returns')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <div class="page-head">
+    <div>
+      <small class="eyebrow">AFTERSALES WORKFLOW</small>
+      <h1>Return &amp; Refund Management</h1>
+      <p>Customers request returns for delivered orders. Admins review requests, verify received items to restore stock, and track refund status.</p>
+    </div>
+    <div class="actions">
+      <a class="button secondary" th:href="@{/orders}">View All Orders</a>
+    </div>
+  </div>
+
+  <!-- Summary KPIs -->
+  <section class="metrics">
+    <article class="warn-card">
+      <small>Pending Review</small>
+      <strong th:text="${summary['PENDING']}"></strong>
+      <span>Awaiting admin approval</span>
+    </article>
+    <article class="info-card">
+      <small>Approved (Awaiting Verification)</small>
+      <strong th:text="${summary['APPROVED']}"></strong>
+      <span>Stock updates after verification</span>
+    </article>
+    <article>
+      <small>Verified &amp; Restocked</small>
+      <strong th:text="${summary['VERIFIED']}"></strong>
+      <span>Inventory restored via FIFO</span>
+    </article>
+    <article>
+      <small>Refunds Completed</small>
+      <strong th:text="${summary['REFUNDED']}"></strong>
+      <span>Status: REFUNDED</span>
+    </article>
+    <article class="danger-card">
+      <small>Rejected</small>
+      <strong th:text="${summary['REJECTED']}"></strong>
+      <span>Stock untouched</span>
+    </article>
+  </section>
+
+  <!-- Customer Return Request Form -->
+  <section class="panel">
+    <div class="section-title">
+      <div>
+        <h2>Request a Return (Customer)</h2>
+        <p class="small-note" style="margin:0">Only DELIVERED orders without an active return request are eligible. Stock is not modified until an admin verifies the returned items.</p>
+      </div>
+    </div>
+    <p class="small-note" th:if="${#lists.isEmpty(eligibleOrders)}">No delivered orders are currently eligible for a new return request.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(eligibleOrders)}">
+      <table>
+        <thead>
+          <tr><th>Order</th><th>Customer</th><th>Delivered Date</th><th>Total</th><th>Reason &amp; Submit</th></tr>
+        </thead>
+        <tbody>
+          <tr th:each="o:${eligibleOrders}">
+            <td><a th:href="@{/orders/{id}(id=${o.id()})}" th:text="${'#' + o.id()}"></a></td>
+            <td th:text="${o.customer()}"></td>
+            <td th:text="${#temporals.format(o.createdAt(),'dd MMM yyyy HH:mm')}"></td>
+            <td class="num" th:text="${'₹' + #numbers.formatDecimal(o.total(),1,'COMMA',2,'POINT')}"></td>
+            <td>
+              <form class="mini" th:action="@{/orders/{id}/request-return(id=${o.id()})}" method="post">
+                <input name="reason" placeholder="Reason (e.g. Damaged, Wrong item)" required minlength="3" maxlength="200" style="width:260px">
+                <button>Request Return</button>
+              </form>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Return Requests Management -->
+  <section class="panel">
+    <div class="section-title">
+      <h2>Return Requests &amp; Refund Status</h2>
+    </div>
+    <div class="pill-bar">
+      <a class="pill" th:href="@{/returns}" th:classappend="${statusFilter.isEmpty()} ? 'active'">All</a>
+      <a class="pill" th:href="@{/returns(status='PENDING')}" th:classappend="${statusFilter == 'PENDING'} ? 'active'">Pending</a>
+      <a class="pill" th:href="@{/returns(status='APPROVED')}" th:classappend="${statusFilter == 'APPROVED'} ? 'active'">Approved</a>
+      <a class="pill" th:href="@{/returns(status='VERIFIED')}" th:classappend="${statusFilter == 'VERIFIED'} ? 'active'">Verified</a>
+      <a class="pill" th:href="@{/returns(status='REJECTED')}" th:classappend="${statusFilter == 'REJECTED'} ? 'active'">Rejected</a>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Req #</th>
+            <th>Order</th>
+            <th>Customer</th>
+            <th>Reason</th>
+            <th>Amount</th>
+            <th>Request Status</th>
+            <th>Refund Status</th>
+            <th>Requested</th>
+            <th th:if="${!isCustomer}">Admin Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(requests)}"><td colspan="9">No return requests found.</td></tr>
+          <tr th:each="r:${requests}">
+            <td class="num" th:text="${'#' + r.id()}"></td>
+            <td><a th:href="@{/orders/{id}(id=${r.orderId()})}" th:text="${'Order #' + r.orderId()}"></a></td>
+            <td th:text="${r.customer()}"></td>
+            <td class="wrap">
+              <div th:text="${r.reason()}"></div>
+              <small th:if="${!r.adminNote().isEmpty()}" th:text="${'Admin note: ' + r.adminNote()}"></small>
+            </td>
+            <td class="num" th:text="${'₹' + #numbers.formatDecimal(r.amount(),1,'COMMA',2,'POINT')}"></td>
+            <td><span class="badge" th:classappend="${'st-' + r.requestStatus()}" th:text="${r.requestStatus()}"></span></td>
+            <td><span class="badge" th:classappend="${'st-' + r.refundStatus()}" th:text="${r.refundStatus()}"></span></td>
+            <td th:text="${#temporals.format(r.requestedAt(),'dd MMM yyyy HH:mm')}"></td>
+            <td th:if="${!isCustomer}">
+              <div class="actions" th:if="${r.requestStatus() == 'PENDING'}">
+                <form class="mini" th:action="@{/returns/{id}/approve(id=${r.id()})}" method="post">
+                  <input name="adminNote" placeholder="Note (optional)" maxlength="200" style="width:120px">
+                  <button class="btn-sm">Approve</button>
+                </form>
+                <form class="mini" th:action="@{/returns/{id}/reject(id=${r.id()})}" method="post">
+                  <input name="adminNote" placeholder="Rejection reason" maxlength="200" style="width:120px">
+                  <button class="danger btn-sm">Reject</button>
+                </form>
+              </div>
+              <div class="actions" th:if="${r.requestStatus() == 'APPROVED'}">
+                <form th:action="@{/returns/{id}/verify(id=${r.id()})}" method="post">
+                  <input type="hidden" name="completeRefund" value="false">
+                  <button class="btn-sm">Verify &amp; Restock</button>
+                </form>
+                <form th:action="@{/returns/{id}/verify(id=${r.id()})}" method="post">
+                  <input type="hidden" name="completeRefund" value="true">
+                  <button class="secondary btn-sm">Verify, Restock &amp; Refund</button>
+                </form>
+                <form th:action="@{/returns/{id}/reject(id=${r.id()})}" method="post">
+                  <input type="hidden" name="adminNote" value="Failed physical inspection">
+                  <button class="danger btn-sm">Reject</button>
+                </form>
+              </div>
+              <div class="actions" th:if="${r.requestStatus() == 'VERIFIED' and r.refundStatus() == 'PROCESSING'}">
+                <form th:action="@{/returns/{id}/refund(id=${r.id()})}" method="post">
+                  <button class="btn-sm">Mark Refund Completed</button>
+                </form>
+              </div>
+              <small th:if="${r.refundStatus() == 'REFUNDED' and r.refundedAt() != null}"
+                     th:text="${'Refunded ' + #temporals.format(r.refundedAt(),'dd MMM HH:mm')}"></small>
+              <small th:if="${r.requestStatus() == 'REJECTED'}">Closed</small>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Completed Refund Ledger -->
+  <section class="panel">
+    <h2>Completed Refunds Ledger</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Order</th><th>Customer</th><th>Refund Amount</th><th>Reason</th><th>Completed At</th></tr></thead>
+        <tbody>
+          <tr th:if="${#lists.isEmpty(refunds)}"><td colspan="5">No completed refunds yet.</td></tr>
+          <tr th:each="r:${refunds}">
+            <td><a th:href="@{/orders/{id}(id=${r['ORDER_ID']})}" th:text="${'#' + r['ORDER_ID']}"></a></td>
+            <td th:text="${r['CUSTOMER']}"></td>
+            <td class="num"><b th:text="${'₹' + #numbers.formatDecimal(r['AMOUNT'],1,'COMMA',2,'POINT')}"></b></td>
+            <td class="wrap" th:text="${r['REASON']}"></td>
+            <td th:text="${r['DONE']}"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>

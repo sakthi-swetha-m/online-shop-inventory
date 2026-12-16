@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dead Stock Dashboard · Online Shopping &amp; Inventory</title>
+  <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<main>
+  <header th:replace="~{fragments :: nav('dead-stock')}"></header>
+  <div th:replace="~{fragments :: msgs}"></div>
+
+  <div class="page-head">
+    <div>
+      <small class="eyebrow">INVENTORY HEALTH</small>
+      <h1>Dead Stock Detection Dashboard</h1>
+      <p>Identify slow-moving items unsold for a configurable period and apply suggested promotional discounts.</p>
+    </div>
+    <div class="actions">
+      <a class="button secondary" th:href="@{/inventory}">Inventory &amp; FIFO</a>
+    </div>
+  </div>
+
+  <!-- Configurable Threshold & Category Filter -->
+  <section class="panel">
+    <div class="pill-bar">
+      <small>Quick period presets:</small>
+      <a class="pill" th:href="@{/dead-stock(days=0,category=${selectedCategory})}" th:classappend="${days == 0} ? 'active'">All Stocked (0d+)</a>
+      <a class="pill" th:href="@{/dead-stock(days=15,category=${selectedCategory})}" th:classappend="${days == 15} ? 'active'">15 Days+</a>
+      <a class="pill" th:href="@{/dead-stock(days=30,category=${selectedCategory})}" th:classappend="${days == 30} ? 'active'">30 Days+</a>
+      <a class="pill" th:href="@{/dead-stock(days=60,category=${selectedCategory})}" th:classappend="${days == 60} ? 'active'">60 Days+</a>
+      <a class="pill" th:href="@{/dead-stock(days=90,category=${selectedCategory})}" th:classappend="${days == 90} ? 'active'">90 Days+</a>
+    </div>
+    <form th:action="@{/dead-stock}" method="get" class="inline">
+      <label>Not sold for at least (days)
+        <input type="number" name="days" min="0" max="3650" th:value="${days}">
+      </label>
+      <label>Category
+        <select name="category">
+          <option value="">All categories</option>
+          <option th:each="c:${categories}" th:value="${c}" th:selected="${c == selectedCategory}" th:text="${c}"></option>
+        </select>
+      </label>
+      <button>Detect Dead Stock</button>
+    </form>
+    <p class="small-note">Discount Policy: <b>&lt; 60 idle days</b> &rarr; 10% Clearance Starter · <b>60–89 days</b> &rarr; 20% Seasonal Markdown · <b>90+ days</b> &rarr; 30% Deep Clearance.</p>
+  </section>
+
+  <!-- Dead Stock KPIs -->
+  <section class="metrics">
+    <article class="danger-card">
+      <small>Dead Stock SKUs</small>
+      <strong th:text="${deadCount}"></strong>
+      <span th:text="${'Unsold for ' + days + '+ days'}"></span>
+    </article>
+    <article class="warn-card">
+      <small>Total Idle Units</small>
+      <strong th:text="${totalUnits}"></strong>
+      <span>Sitting in warehouse</span>
+    </article>
+    <article class="info-card">
+      <small>Tied-Up Capital</small>
+      <strong th:text="${'₹' + #numbers.formatDecimal(tiedValue,1,'COMMA',2,'POINT')}"></strong>
+      <span>Current stock valuation</span>
+    </article>
+    <article>
+      <small>Est. Recovery Revenue</small>
+      <strong th:text="${'₹' + #numbers.formatDecimal(recoveryValue,1,'COMMA',2,'POINT')}"></strong>
+      <span>At suggested promo prices</span>
+    </article>
+  </section>
+
+  <!-- Dead Stock Table -->
+  <section class="panel">
+    <div class="section-title">
+      <h2>Flagged Products &amp; Promotional Suggestions</h2>
+    </div>
+    <p class="notice" th:if="${#lists.isEmpty(dead)}">No products have been idle for <span th:text="${days}"></span> or more days.</p>
+    <div class="table-wrap" th:unless="${#lists.isEmpty(dead)}">
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Category</th>
+            <th>Stock</th>
+            <th>Idle Days</th>
+            <th>Current Price</th>
+            <th>Suggested Tier</th>
+            <th>Offer Price</th>
+            <th>Tied Value</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr th:each="r:${dead}">
+            <td>
+              <b th:text="${r['NAME']}"></b>
+              <span class="badge badge-promo" th:if="${r['DISCOUNT_PCT'] > 0}" th:text="${'ACTIVE: ' + r['DISCOUNT_PCT'] + '% OFF'}"></span>
+            </td>
+            <td><span class="badge" th:text="${r['CATEGORY']}"></span></td>
+            <td class="num" th:text="${r['STOCK']}"></td>
+            <td class="num"><span class="badge st-LOW" th:text="${r['IDLE'] + ' days'}"></span></td>
+            <td class="num">
+              <span th:text="${'₹' + #numbers.formatDecimal(r['PRICE'],1,'COMMA',2,'POINT')}"></span>
+              <div th:if="${r['ORIGINAL_PRICE'] != null}">
+                <small class="price-was" th:text="${'₹' + #numbers.formatDecimal(r['ORIGINAL_PRICE'],1,'COMMA',2,'POINT')}"></small>
+              </div>
+            </td>
+            <td>
+              <span class="badge badge-promo" th:text="${r['OFF'] + '% OFF'}"></span>
+              <small style="display:block" th:text="${r['TIER']}"></small>
+            </td>
+            <td class="num"><b style="color:var(--primary)" th:text="${'₹' + #numbers.formatDecimal(r['OFFER'],1,'COMMA',2,'POINT')}"></b></td>
+            <td class="num" th:text="${'₹' + #numbers.formatDecimal(r['TIED_VALUE'],1,'COMMA',2,'POINT')}"></td>
+            <td>
+              <div class="actions">
+                <form class="mini" th:action="@{/dead-stock/{id}/discount(id=${r['ID']})}" method="post">
+                  <input type="number" name="discountPct" th:value="${r['OFF']}" min="5" max="75" style="width:62px">
+                  <button class="btn-sm">Apply %</button>
+                </form>
+                <form th:if="${r['DISCOUNT_PCT'] > 0}" th:action="@{/dead-stock/{id}/clear-discount(id=${r['ID']})}" method="post">
+                  <button class="secondary btn-sm">Clear</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+</body>
+</html>
